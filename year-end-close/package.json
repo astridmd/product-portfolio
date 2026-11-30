@@ -1,0 +1,10 @@
+{
+  "name": "year-end-close-cockpit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype of a year-end close engine and CPA cockpit (single-file HTML, sample data only)",
+  "scripts": {
+    "test": "node tests/engine-test.js index.html && node tests/ui-smoke.js"
+  },
+  "devDependencies": { "jsdom": "^24.0.0" }
+}

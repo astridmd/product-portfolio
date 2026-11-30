@@ -30,8 +30,21 @@ jobs:
         working-directory: ${{ matrix.project }}
         run: python3 -m unittest discover -s tests -t . -v
 
+  test-year-end-close:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: year-end-close
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+
   deploy:
-    needs: test
+    needs: [test, test-year-end-close]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -46,6 +59,8 @@ jobs:
           for project in bonus-recognition-prototype ias-38-prototype; do
             (cd "$project" && python3 -m src.run "../_site/$project")
           done
+          mkdir -p _site/year-end-close
+          cp year-end-close/index.html _site/year-end-close/index.html
           cp index.html _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
