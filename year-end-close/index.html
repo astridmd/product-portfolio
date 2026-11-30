@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year-End Close Cockpit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout idea: quiet operations console, one column of work sections under a sticky tab bar */
+  --bg:#f5f6f4; --surface:#ffffff; --ink:#17201e; --muted:#5b6965; --line:#dde3e0;
+  --accent:#0f6b5c; --accent-ink:#ffffff;
+  --ok:#1b6e40; --ok-bg:#e1f2e7; --bad:#a8231b; --bad-bg:#fbe6e3;
+  --warn:#7d5200; --warn-bg:#faeece; --info:#26529c; --info-bg:#e3ebf8;
+  --idle:#56635f; --idle-bg:#eaedeb;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101614; --surface:#182120; --ink:#e7edea; --muted:#98a7a2; --line:#2a3633;
+    --accent:#4fc4ad; --accent-ink:#06201b;
+    --ok:#74d39b; --ok-bg:#15301f; --bad:#ff8d84; --bad-bg:#3a1714;
+    --warn:#f0c25e; --warn-bg:#392b09; --info:#92b6f4; --info-bg:#16253f;
+    --idle:#98a7a2; --idle-bg:#222b29;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101614; --surface:#182120; --ink:#e7edea; --muted:#98a7a2; --line:#2a3633;
+  --accent:#4fc4ad; --accent-ink:#06201b;
+  --ok:#74d39b; --ok-bg:#15301f; --bad:#ff8d84; --bad-bg:#3a1714;
+  --warn:#f0c25e; --warn-bg:#392b09; --info:#92b6f4; --info-bg:#16253f;
+  --idle:#98a7a2; --idle-bg:#222b29;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+button{font:inherit;color:inherit}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 48px}
+header.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top-in{max-width:980px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.brand{font-weight:600;letter-spacing:-0.01em}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:1px solid transparent;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;color:var(--muted)}
+.tab[aria-current="true"]{background:var(--accent);color:var(--accent-ink)}
+.tab:hover:not([aria-current="true"]){border-color:var(--line);color:var(--ink)}
+.roles{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:5px 10px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:22px;margin:22px 0 4px;letter-spacing:-0.01em}
+h2{font-size:17px;margin:0;letter-spacing:-0.005em;text-wrap:balance}
+.lede{color:var(--muted);margin:0 0 14px;max-width:68ch}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0}
+.sec-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.sub{color:var(--muted);font-size:13px}
+.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--idle-bg);color:var(--idle)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.bad{background:var(--bad-bg);color:var(--bad)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)} .chip.info{background:var(--info-bg);color:var(--info)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.rowhead{width:100%;background:none;border:0;text-align:left;padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:2px 12px;cursor:pointer;align-items:center}
+.rowhead .t{font-weight:500}
+.rowhead .m{color:var(--muted);font-size:13px;grid-column:1}
+.rowhead .r{grid-column:2;grid-row:1 / span 2;display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.detail{padding:4px 0 14px;display:grid;gap:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg)}
+.box h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 6px;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.n,th.n{text-align:right;font-family:var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto;max-height:420px;overflow-y:auto}
+input[type="text"]{width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.note{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.note input{flex:1;min-width:180px}
+.cycles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cyc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);display:grid;gap:6px}
+.cyc b{font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile .v{font-size:22px;font-weight:600;font-family:var(--font-num)}
+.tile .l{color:var(--muted);font-size:12px}
+.banner{border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--warn-bg);color:var(--ink);border-radius:8px;padding:10px 12px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.banner.ok{border-left-color:var(--ok);background:var(--ok-bg)}
+.banner.info{border-left-color:var(--info);background:var(--info-bg)}
+.gate{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.gate li{display:flex;gap:8px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--idle);flex:none}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
+.prop{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;display:grid;gap:6px}
+.prop .ln{font-family:var(--font-num);font-size:12px;color:var(--muted)}
+.bar{display:flex;gap:4px}
+.bar i{width:18px;height:6px;border-radius:3px;background:var(--idle-bg);display:block}
+.bar i.ok{background:var(--ok)} .bar i.bad{background:var(--bad)} .bar i.warn{background:var(--warn)}
+.mono-box{font-family:var(--font-num);font-size:12px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto}
+.pill-btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.pill-btns button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;cursor:pointer;font-size:13px}
+.pill-btns button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{font-size:13px;color:var(--info)}
+details>summary{cursor:pointer;color:var(--muted);font-size:13px}
+.wrap.wide{max-width:1240px}
+.shell{display:grid;grid-template-columns:210px minmax(0,1fr) 350px;gap:14px;align-items:start;margin-top:12px}
+.shell.two{grid-template-columns:210px minmax(0,1fr)}
+.shell .sec{margin:0 0 14px}
+.rail{display:grid;gap:6px;position:sticky;top:72px}
+.rail button{display:flex;justify-content:space-between;gap:6px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;cursor:pointer}
+.rail button[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.insp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:sticky;top:72px;max-height:calc(100vh - 90px);overflow:auto}
+.insp-h{font-size:15px;margin:0 0 6px}
+.rowhead.sel{background:var(--bg);box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}
+.rowhead.sub-row{padding-left:22px;border-top:1px dashed var(--line)}
+@media (max-width:1000px){.shell,.shell.two{grid-template-columns:1fr}.rail{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;position:static}.insp{position:static;max-height:none}}
+@media (max-width:560px){.rowhead{grid-template-columns:1fr}.rowhead .r{grid-column:1;grid-row:auto;justify-content:flex-start}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand">Year-End Close Cockpit<small>Demo Ledger Co · close prototype · sample data only</small></div>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="roles" id="roles"></div>
+</div></header>
+<main class="wrap" id="app"></main>
+
+<script id="engine">
+/* ENGINE-START */
+const FY={start:'2026-01-01',end:'2026-12-31'};
+const inFY=d=>d>=FY.start&&d<=FY.end;
+const CYCLE_LABEL={bank:'Bank',sales:'Sales',purchases:'Purchases',fixed:'Fixed assets',other:'Other accounts'};
+const ACCOUNTS=[
+ {id:'bank',name:'Bank',type:'asset',fr:'512',de:'1200'},
+ {id:'ar',name:'Customer receivables',type:'asset',fr:'411',de:'1400'},
+ {id:'ap',name:'Supplier payables',type:'liability',fr:'401',de:'1600'},
+ {id:'accr',name:'Accrued expenses',type:'liability',fr:'408',de:'1700'},
+ {id:'fa',name:'Equipment',type:'asset',fr:'218',de:'0650'},
+ {id:'eq',name:'Equity',type:'equity',fr:'101',de:'0800'},
+ {id:'rev',name:'Sales revenue',type:'revenue',fr:'706',de:'8400'},
+ {id:'rent',name:'Rent',type:'expense',fr:'613',de:'4210'},
+ {id:'svc',name:'Services and supplies',type:'expense',fr:'622',de:'4980'},
+ {id:'dep',name:'Depreciation expense',type:'expense',fr:'681',de:'4830'}
+];
+const CONFIGS={
+ FR:{name:'France',version:'FR FY2026 v1.0',status:'Published',chart:'PCG (illustrative codes)',codeKey:'fr',capThreshold:500,varThreshold:0.25,signoff:{roles:['Preparer','Reviewer'],fourEyes:true},handoff:'FEC (18 mandatory fields)'},
+ DE:{name:'Germany',version:'DE FY2026 v1.0',status:'Published',chart:'SKR03 (illustrative codes)',codeKey:'de',capThreshold:800,varThreshold:0.25,signoff:{roles:['Preparer','Reviewer'],fourEyes:true},handoff:'German e-balance data (format to verify)'}
+};
+const CFG=c=>CONFIGS[c.country];
+const signRole=c=>CFG(c).signoff.fourEyes?'Reviewer':'Preparer';
+const AC=id=>ACCOUNTS.find(a=>a.id===id);
+const isPL=id=>{const t=AC(id).type;return t==='revenue'||t==='expense'};
+const code=(c,id)=>AC(id)[CFG(c).codeKey]+' '+AC(id).name;
+let EID=0;
+const E=(date,dr,cr,amount,ref,role,extra)=>Object.assign({id:'E'+(++EID),date,dr,cr,amount,ref,role},extra||{});
+const pad=n=>String(n).padStart(2,'0');
+
+function makeA(){
+ const bankLines=[
+  {id:'b0',date:'2026-01-01',amount:8000,desc:'Opening balance'},
+  {id:'b1',date:'2026-04-02',amount:1200,desc:'Demo Client North INV-1001'},
+  {id:'b2',date:'2026-07-01',amount:3000,desc:'Cafe Matin INV-1002'},
+  {id:'b3',date:'2026-05-30',amount:-350,desc:'Demo Office Supplier BILL-2044'},
+  {id:'b4',date:'2026-08-05',amount:-120,desc:'Card payment RCPT-0805'},
+  {id:'b5',date:'2026-09-12',amount:-2400,desc:'Demo Tech Vendor ASSET-3001'},
+  {id:'b6',date:'2026-12-20',amount:-800,desc:'Demo Print Vendor BILL-2051'}];
+ const entries=[
+  E('2026-01-01','bank','eq',8000,'OPEN-1','open',{bankId:'b0'}),
+  E('2026-01-01','fa','eq',6000,'OPEN-2','open'),
+  E('2026-03-10','ar','rev',1200,'INV-1001','doc'),
+  E('2026-04-02','bank','ar',1200,'INV-1001','pay',{bankId:'b1'}),
+  E('2026-06-15','ar','rev',3000,'INV-1002','doc'),
+  E('2026-07-01','bank','ar',3000,'INV-1002','pay',{bankId:'b2'}),
+  E('2026-11-20','ar','rev',90,'INV-1003','doc'),
+  E('2026-12-05','ar','rev',2400,'INV-1004','doc'),
+  E('2026-05-12','svc','ap',350,'BILL-2044','doc'),
+  E('2026-05-30','ap','bank',350,'BILL-2044','pay',{bankId:'b3'}),
+  E('2026-08-05','svc','bank',120,'RCPT-0805','doc',{bankId:'b4'}),
+  E('2026-09-12','svc','bank',2400,'ASSET-3001','doc',{bankId:'b5'}),
+  E('2027-01-03','svc','ap',500,'BILL-2060','doc')];
+ for(let m=1;m<=11;m++){
+  bankLines.push({id:'br'+m,date:'2026-'+pad(m)+'-05',amount:-600,desc:'Rent landlord '+pad(m)+'/2026'});
+  entries.push(E('2026-'+pad(m)+'-05','rent','bank',600,'RENT-'+pad(m),'rent',{bankId:'br'+m}));
+ }
+ return {id:'a',name:'Demo Atelier SAS',country:'FR',source:'native',sourceLabel:'Platform ledger (native)',
+  entries,bankLines,
+  docs:[
+   {no:'INV-1001',kind:'sales',party:'Demo Client North',date:'2026-03-10',amount:1200,paid:1200,file:'INV-1001.pdf'},
+   {no:'INV-1002',kind:'sales',party:'Demo Café',date:'2026-06-15',amount:3000,paid:3000,file:'INV-1002.pdf'},
+   {no:'INV-1003',kind:'sales',party:'Demo Client North',date:'2026-11-20',amount:900,paid:0,file:'INV-1003.pdf'},
+   {no:'INV-1004',kind:'sales',party:'Demo Hotel',date:'2026-12-05',amount:2400,paid:0,file:'INV-1004.pdf'},
+   {no:'INV-1005',kind:'sales',party:'Demo Café',date:'2026-12-18',amount:1500,paid:0,file:'INV-1005.pdf'},
+   {no:'BILL-2044',kind:'purchase',party:'Demo Office Supplier',date:'2026-05-12',amount:350,paid:350,file:'BILL-2044.pdf'},
+   {no:'BILL-2051',kind:'purchase',party:'Demo Print Vendor',date:'2026-12-02',amount:800,paid:800,payBankId:'b6',file:'BILL-2051.pdf'},
+   {no:'BILL-2060',kind:'purchase',party:'Demo Hosting Vendor',date:'2027-01-03',serviceDate:'2026-12-15',amount:500,paid:0,file:'BILL-2060.pdf'},
+   {no:'ASSET-3001',kind:'purchase',party:'Demo Tech Vendor',date:'2026-09-12',amount:2400,paid:2400,category:'equipment',file:'ASSET-3001.pdf'}],
+  fixedSchedule:{nbv:7400,depreciation:1000},
+  prior:{rev:9500,svc:2000,rent:7200,dep:1000},
+  recurring:[{account:'rent',priorMonths:12,amount:600}],
+  sourceAccounts:null};
+}
+function makeB(){
+ const bankLines=[
+  {id:'b0',date:'2026-01-01',amount:5000,desc:'Opening balance'},
+  {id:'b1',date:'2026-03-01',amount:1800,desc:'Kunde INV-2001'},
+  {id:'b2',date:'2026-06-20',amount:-400,desc:'Lieferant B-901'}];
+ const entries=[
+  E('2026-01-01','bank','eq',5000,'OPEN-1','open',{bankId:'b0'}),
+  E('2026-02-10','ar','rev',1800,'INV-2001','doc'),
+  E('2026-03-01','bank','ar',1800,'INV-2001','pay',{bankId:'b1'}),
+  E('2026-10-15','ar','rev',2200,'INV-2002','doc'),
+  E('2026-06-01','svc','ap',400,'B-901','doc'),
+  E('2026-06-20','ap','bank',400,'B-901','pay',{bankId:'b2'})];
+ for(let m=1;m<=12;m++){
+  bankLines.push({id:'br'+m,date:'2026-'+pad(m)+'-03',amount:-500,desc:'Miete '+pad(m)+'/2026'});
+  entries.push(E('2026-'+pad(m)+'-03','rent','bank',500,'RENT-'+pad(m),'rent',{bankId:'br'+m}));
+ }
+ return {id:'b',name:'Demo Studio GmbH',country:'DE',source:'thirdparty',sourceLabel:'Accounting export (third-party books)',
+  entries,bankLines,
+  docs:[
+   {no:'INV-2001',kind:'sales',party:'Demo Customer North',date:'2026-02-10',amount:1800,paid:1800,file:'INV-2001.pdf'},
+   {no:'INV-2002',kind:'sales',party:'Demo Customer South',date:'2026-10-15',amount:2200,paid:0,file:'INV-2002.pdf'},
+   {no:'B-901',kind:'purchase',party:'Demo Office Vendor',date:'2026-06-01',amount:400,paid:400,file:'B-901.pdf'},
+   {no:'B-905',kind:'purchase',party:'Demo Paper Supplier',date:'2026-12-12',amount:650,paid:0,file:'B-905.pdf'}],
+  fixedSchedule:null,
+  prior:{rev:4500,svc:450,rent:6000},
+  recurring:[{account:'rent',priorMonths:12,amount:500}],
+  sourceAccounts:[
+   {code:'1200',name:'Bank',map:'bank',conf:0.99},
+   {code:'1400',name:'Forderungen aus Lieferungen und Leistungen',map:'ar',conf:0.98},
+   {code:'1600',name:'Verbindlichkeiten aus Lieferungen und Leistungen',map:'ap',conf:0.97},
+   {code:'0800',name:'Gezeichnetes Kapital',map:'eq',conf:0.95},
+   {code:'8400',name:'Erlöse 19% USt',map:'rev',conf:0.96},
+   {code:'4210',name:'Miete',map:'rent',conf:0.94},
+   {code:'4980',name:'Sonstiger Betriebsbedarf',map:'svc',conf:0.74},
+   {code:'1700',name:'Sonstige Verbindlichkeiten',map:'accr',conf:0.71}]};
+}
+function makeC(){
+ return {id:'c',name:'Demo Boulangerie SARL',country:'FR',source:'thirdparty',sourceLabel:'Third-party system (not connected)',
+  entries:[],bankLines:[],docs:[],fixedSchedule:null,prior:{},recurring:[],sourceAccounts:[],connected:false};
+}
+function freshState(c){
+ return {docsLoaded:c.source==='native',mapped:{},notes:{},concluded:{},subst:{},adjustments:[],adjEntries:[],log:[],signed:null,locked:false,requested:{},rolled:false,opening:null};
+}
+function initClients(){
+ EID=0;
+ const cs=[makeA(),makeB(),makeC()];
+ cs.forEach(c=>{c.state=freshState(c); if(c.connected===undefined)c.connected=true;});
+ return cs;
+}
+
+const docsVisible=c=>(c.source==='native'||c.state.docsLoaded)?c.docs:[];
+const entriesOf=c=>c.entries.concat(c.state.adjEntries);
+function bal(c,id){let b=0;for(const e of entriesOf(c)){if(!inFY(e.date))continue;if(e.dr===id)b+=e.amount;if(e.cr===id)b-=e.amount;}return b}
+function nat(c,id){const t=AC(id).type;const b=bal(c,id);return(t==='asset'||t==='expense')?b:-b}
+function mappingDone(c){return c.connected&&(c.source==='native'||c.sourceAccounts.every(s=>c.state.mapped[s.code]))}
+function netResult(c){return ['rev','rent','svc','dep'].reduce((s,id)=>s+(AC(id).type==='revenue'?1:-1)*nat(c,id),0)}
+
+function analyzeItems(c){
+ const docs=docsVisible(c),all=entriesOf(c),items=[];
+ for(const d of docs){
+  const target=d.serviceDate||d.date;
+  if(!inFY(target)&&!inFY(d.date))continue;
+  const de=all.filter(e=>e.role==='doc'&&e.ref===d.no);
+  const inE=de.filter(e=>inFY(e.date));
+  const sum=inE.reduce((s,e)=>s+e.amount,0);
+  let status;
+  if(!de.length)status='Unbooked';
+  else if(inFY(target)&&!inE.length)status='Wrong period';
+  else if(sum===d.amount)status='Matched';
+  else if(inE.length>1&&inE.every(e=>e.amount===d.amount))status='Duplicate';
+  else status='Amount differs';
+  const cycle=d.category==='equipment'?'fixed':(d.kind==='sales'?'sales':'purchases');
+  items.push({key:d.no,doc:d,status,entries:de,posted:sum,cycle});
+ }
+ if(docs.length){
+  const nos=new Set(docs.map(d=>d.no));
+  for(const e of all.filter(e=>e.role==='doc'&&!nos.has(e.ref)&&inFY(e.date))){
+   items.push({key:e.ref,doc:null,status:'Unsupported',entries:[e],posted:e.amount,cycle:'purchases'});
+  }
+ }
+ return items;
+}
+function reconStatus(r){
+ if(r.external==null)return 'Not started';
+ if(r.diff===0)return 'Reconciled';
+ return r.unexplained===0?'Explained difference':'Unexplained difference';
+}
+function analyzeRecon(c){
+ const rows=[],all=entriesOf(c),docs=docsVisible(c);
+ // bank
+ if(c.bankLines.length){
+  const ledger=bal(c,'bank'),external=c.bankLines.reduce((s,l)=>s+l.amount,0);
+  const matched=new Set(all.filter(e=>e.bankId).map(e=>e.bankId));
+  const items=[];
+  for(const l of c.bankLines)if(!matched.has(l.id))items.push({label:'Bank line not in ledger: '+l.desc,effect:-l.amount,ref:(l.desc.match(/[A-Z]+-?\d+[A-Z]?\d*$/)||[''])[0]});
+  for(const e of all)if(inFY(e.date)&&(e.dr==='bank'||e.cr==='bank')&&!e.bankId)items.push({label:'Ledger entry not on statement: '+e.ref,effect:e.dr==='bank'?e.amount:-e.amount,ref:e.ref});
+  const diff=ledger-external,explained=items.reduce((s,i)=>s+i.effect,0);
+  rows.push({id:'bank',cycle:'bank',label:'Bank',ledger,external,extLabel:'Bank statement',diff,items,explained,unexplained:diff-explained});
+ }
+ // AR / AP
+ for(const [id,kind,cycle,label,extLabel] of [['ar','sales','sales','Customer receivables','Open invoices (platform invoicing or uploads)'],['ap','purchase','purchases','Supplier payables','Open supplier bills']]){
+  const ledger=bal(c,id);
+  if(!docs.length){rows.push({id,cycle,label,ledger,external:null,extLabel,diff:null,items:[],explained:0,unexplained:0,reason:'No documents loaded, so there is no independent record to compare with.'});continue;}
+  const ds=docs.filter(d=>d.kind===kind&&inFY(d.date));
+  const external=ds.reduce((s,d)=>s+d.amount-d.paid,0);
+  const items=[];
+  for(const d of ds){
+   let lo=0;
+   for(const e of all)if(inFY(e.date)&&e.ref===d.no){if(id==='ar'){if(e.dr==='ar')lo+=e.amount;if(e.cr==='ar')lo-=e.amount;}else{if(e.cr==='ap')lo+=e.amount;if(e.dr==='ap')lo-=e.amount;}}
+   const open=d.amount-d.paid,eff=lo-open;
+   if(eff!==0)items.push({label:d.no+' '+(lo===0?'not booked':'differs')+' ('+d.party+')',effect:id==='ar'?eff:-eff,ref:d.no});
+  }
+  // ledger sign for ap: bal is Dr-Cr, so liability shows negative; compare in natural terms
+  const lg=id==='ar'?ledger:-ledger;
+  const diff=lg-external;
+  const exp=items.reduce((s,i)=>s+(id==='ar'?i.effect:-i.effect),0);
+  rows.push({id,cycle,label,ledger:lg,external,extLabel,diff,items:items.map(i=>({label:i.label,effect:id==='ar'?i.effect:-i.effect,ref:i.ref})),explained:exp,unexplained:diff-exp});
+ }
+ // fixed assets
+ if(c.fixedSchedule){
+  const cfg=CFG(c),ledger=bal(c,'fa'),external=c.fixedSchedule.nbv,items=[];
+  for(const d of docs.filter(d=>d.category==='equipment'&&inFY(d.date))){
+   const booked=all.filter(e=>inFY(e.date)&&e.dr==='fa'&&e.ref===d.no).reduce((s,e)=>s+e.amount,0);
+   if(booked<d.amount&&d.amount>=cfg.capThreshold)items.push({label:'Purchase '+d.no+' booked as expense, not capitalised',effect:booked-d.amount,ref:d.no});
+  }
+  const depBooked=all.filter(e=>inFY(e.date)&&e.dr==='dep').reduce((s,e)=>s+e.amount,0);
+  if(c.fixedSchedule.depreciation>depBooked)items.push({label:'Depreciation per schedule not booked',effect:c.fixedSchedule.depreciation-depBooked,ref:'DEP-2026'});
+  const diff=ledger-external,explained=items.reduce((s,i)=>s+i.effect,0);
+  rows.push({id:'fa',cycle:'fixed',label:'Fixed assets (net book value)',ledger,external,extLabel:'Depreciation schedule',diff,items,explained,unexplained:diff-explained});
+ }
+ rows.forEach(r=>r.status=reconStatus(r));
+ return rows;
+}
+const PLCYCLE={rev:'sales',rent:'purchases',svc:'purchases',dep:'fixed'};
+function analyzeFlags(c){
+ const flags=[],rows=[],vt=CFG(c).varThreshold;
+ for(const id of ['rev','rent','svc','dep']){
+  const prior=c.prior[id];if(prior==null)continue;
+  const cur=nat(c,id),pct=prior===0?0:(cur-prior)/prior;
+  rows.push({id,label:AC(id).name,cur,prior,pct,flagged:Math.abs(pct)>vt});
+  if(Math.abs(pct)>vt)flags.push({key:'var:'+id,kind:'Variance',cycle:PLCYCLE[id],label:AC(id).name+' moved '+(pct>0?'+':'')+Math.round(pct*100)+'% against last year',cur,prior});
+ }
+ for(const r of c.recurring||[]){
+  const months=new Set(entriesOf(c).filter(e=>inFY(e.date)&&e.dr===r.account).map(e=>e.date.slice(5,7))).size;
+  if(months<r.priorMonths)flags.push({key:'rec:'+r.account,kind:'Recurring',cycle:'purchases',label:AC(r.account).name+' booked in '+months+' of '+r.priorMonths+' months',missing:r.priorMonths-months,amount:r.amount,account:r.account});
+ }
+ return {flags,rows};
+}
+function resultDelta(lines){return lines.reduce((s,l)=>s+(isPL(l.cr)?l.amount:0)-(isPL(l.dr)?l.amount:0),0)}
+function analyzeProposals(c,items,recon,flags){
+ const props=[],cfg=CFG(c);
+ const bankDate=id=>(c.bankLines.find(l=>l.id===id)||{}).date;
+ for(const it of items){
+  const d=it.doc;if(!d)continue;
+  const sales=d.kind==='sales';
+  if(it.status==='Unbooked'){
+   const lines=[];
+   if(d.category==='equipment')lines.push({date:d.date,dr:'fa',cr:'ap',amount:d.amount,ref:d.no,role:'doc'});
+   else lines.push(sales?{date:d.date,dr:'ar',cr:'rev',amount:d.amount,ref:d.no,role:'doc'}:{date:d.date,dr:'svc',cr:'ap',amount:d.amount,ref:d.no,role:'doc'});
+   if(!sales&&d.paid>0&&d.payBankId)lines.push({date:bankDate(d.payBankId),dr:'ap',cr:'bank',amount:d.paid,ref:d.no,role:'pay',bankId:d.payBankId});
+   props.push({id:'rec:'+d.no,check:'Completeness',title:'Record '+d.no,why:d.no+' ('+d.party+') exists as a document but has no posting.',lines});
+  }
+  if(it.status==='Amount differs'){
+   const diff=d.amount-it.posted;
+   props.push({id:'fix:'+d.no,check:'Completeness',title:'Correct '+d.no+' by '+diff,why:'Posted '+it.posted+' but the document says '+d.amount+'.',lines:[sales?{date:d.date,dr:'ar',cr:'rev',amount:diff,ref:d.no,role:'doc'}:{date:d.date,dr:'svc',cr:'ap',amount:diff,ref:d.no,role:'doc'}]});
+  }
+  if(it.status==='Wrong period'){
+   props.push({id:'per:'+d.no,check:'Right period',title:'Accrue '+d.no+' in FY2026',why:'Service delivered '+(d.serviceDate||d.date)+', posted '+it.entries[0].date+'. Accrue at year-end; the entry reverses on 1 Jan 2027.',lines:[{date:FY.end,dr:'svc',cr:'accr',amount:d.amount,ref:d.no,role:'doc'}]});
+  }
+  if(it.status==='Duplicate'){
+   props.push({id:'dup:'+d.no,check:'Completeness',title:'Reverse duplicate of '+d.no,why:d.no+' is posted more than once.',lines:[sales?{date:FY.end,dr:'rev',cr:'ar',amount:d.amount,ref:d.no,role:'adj'}:{date:FY.end,dr:'ap',cr:'svc',amount:d.amount,ref:d.no,role:'adj'}]});
+  }
+ }
+ for(const f of flags.filter(f=>f.kind==='Recurring')){
+  props.push({id:'rent:'+f.account,check:'Reasonableness',title:'Accrue missing '+AC(f.account).name.toLowerCase()+' ('+f.missing+' month)',why:f.label+'. Last year it was booked every month.',lines:[{date:FY.end,dr:f.account,cr:'accr',amount:f.missing*f.amount,ref:'ACCR-'+f.account.toUpperCase(),role:'other'}]});
+ }
+ const fa=recon.find(r=>r.id==='fa');
+ if(fa){
+  for(const d of docsVisible(c).filter(d=>d.category==='equipment'&&inFY(d.date))){
+   const booked=entriesOf(c).filter(e=>inFY(e.date)&&e.dr==='fa'&&e.ref===d.no).reduce((s,e)=>s+e.amount,0);
+   if(booked<d.amount&&d.amount>=cfg.capThreshold)props.push({id:'cap:'+d.no,check:'Fixed assets',title:'Capitalise '+d.no,why:d.amount+' booked as expense; above the configured threshold of '+cfg.capThreshold+' ('+cfg.version+', illustrative).',lines:[{date:d.date,dr:'fa',cr:'svc',amount:d.amount-booked,ref:d.no,role:'adj'}]});
+  }
+  const depBooked=entriesOf(c).filter(e=>inFY(e.date)&&e.dr==='dep').reduce((s,e)=>s+e.amount,0);
+  if(c.fixedSchedule.depreciation>depBooked)props.push({id:'dep',check:'Fixed assets',title:'Book depreciation '+(c.fixedSchedule.depreciation-depBooked),why:'The depreciation schedule shows '+c.fixedSchedule.depreciation+' for the year.',lines:[{date:FY.end,dr:'dep',cr:'fa',amount:c.fixedSchedule.depreciation-depBooked,ref:'DEP-2026',role:'other'}]});
+ }
+ props.forEach(p=>p.impact=resultDelta(p.lines));
+ return props;
+}
+function balBase(c,id){let b=0;for(const e of c.entries){if(!inFY(e.date))continue;if(e.dr===id)b+=e.amount;if(e.cr===id)b-=e.amount;}return b}
+function buildAccounts(c,items,recon){
+ const n=c.state.notes,sub=c.state.subst,rows=[];
+ for(const id of ['bank','ar','ap']){
+  const r=recon.find(x=>x.id===id);if(!r)continue;
+  const ex=items.filter(i=>i.cycle===r.cycle&&i.status!=='Matched');
+  const openItems=ex.filter(i=>!n['item:'+i.key]).length;
+  const needs=(r.status!=='Reconciled'&&!n['recon:'+id])?1:0;
+  rows.push(Object.assign({},r,{acct:id,kind:'auto',itemCycle:r.cycle,exceptions:ex,openItems,needs,open:needs+openItems}));
+ }
+ for(const id of ['fa','accr','eq']){
+  if(bal(c,id)===0)continue;
+  const s=sub[id],ex=id==='fa'?items.filter(i=>i.cycle==='fixed'&&i.status!=='Matched'):[];
+  const openItems=ex.filter(i=>!n['item:'+i.key]).length;
+  const needs=s?0:1;
+  rows.push({id,acct:id,kind:'manual',cycle:'other',itemCycle:id==='fa'?'fixed':null,label:AC(id).name,ledger:nat(c,id),external:null,extLabel:'Evidence',diff:null,items:[],explained:0,unexplained:0,status:s?'Substantiated':'Not started',exceptions:ex,openItems,needs,open:needs+openItems,preview:id==='fa'?(recon.find(x=>x.id==='fa')||null):null});
+ }
+ return rows;
+}
+function analyze(c){
+ const items=analyzeItems(c),recon=analyzeRecon(c),fl=analyzeFlags(c),flags=fl.flags;
+ const proposals=analyzeProposals(c,items,recon,flags);
+ const accounts=buildAccounts(c,items,recon);
+ const ids=['bank','sales','purchases','other'].filter(id=>id!=='other'||accounts.some(x=>x.cycle==='other'));
+ const cycles=ids.map(id=>{
+  const rows=accounts.filter(x=>x.cycle===id),open=rows.reduce((s,x)=>s+x.open,0);
+  return {id,label:CYCLE_LABEL[id],open,accounts:rows.length,ready:open===0,concluded:!!c.state.concluded[id]&&open===0};
+ });
+ const tb=ACCOUNTS.map(a=>{const b=bal(c,a.id);return {acc:a,dr:b>0?b:0,cr:b<0?-b:0}}).filter(r=>r.dr||r.cr);
+ const tbRows=ACCOUNTS.map(a=>{const after=bal(c,a.id),before=balBase(c,a.id);return {acc:a,before,adj:after-before,after}}).filter(r=>r.before||r.adj||r.after);
+ const sumDr=tb.reduce((s,r)=>s+r.dr,0),sumCr=tb.reduce((s,r)=>s+r.cr,0);
+ const mapped=mappingDone(c);
+ const gate=[
+  {label:'Books connected and mapped',ok:mapped},
+  {label:'Every balance sheet account has a status',ok:accounts.every(x=>x.open===0)},
+  {label:'All cycles concluded by the preparer',ok:cycles.every(x=>x.concluded)},
+  {label:'Trial balance: debits equal credits',ok:sumDr===sumCr},
+  {label:signRole(c)==='Reviewer'?'Reviewer signs off (a second person)':'Preparer signs off',ok:!!c.state.signed}
+ ];
+ return {items,recon,accounts,flags,varRows:fl.rows,proposals,cycles,tb,tbRows,sumDr,sumCr,gate,result:netResult(c),mapped,
+  canSign:gate.slice(0,4).every(g=>g.ok)};
+}
+function logIt(c,user,text){c.state.log.unshift({t:new Date().toTimeString().slice(0,8),user,text})}
+function applyProposal(c,p,user){
+ const mode=c.source==='native'?'Posted to platform ledger':'Added to export package (also available by API)';
+ const id='ADJ-'+pad(c.state.adjustments.length+1);
+ p.lines.forEach((l,i)=>c.state.adjEntries.push(Object.assign({id:id+'.'+(i+1),adj:id,yearEnd:true},l)));
+ c.state.adjustments.push({id,pid:p.id,title:p.title,mode,by:user,lines:p.lines,impact:p.impact,yearEnd:true});
+ logIt(c,user,'Approved year-end adjustment "'+p.title+'" ('+mode+')');
+}
+function hashOf(c,a){
+ const s=CFG(c).version+JSON.stringify(a.tb.map(r=>[r.acc.id,r.dr,r.cr]))+JSON.stringify(c.state.adjustments.map(x=>[x.id,x.title]));
+ let h=5381;for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;
+ return h.toString(16).padStart(8,'0');
+}
+const SAMPLE_EVIDENCE={eq:'share-register-2026.pdf',accr:'accrual-workings-2026.pdf',fa:'fixed-asset-register-2026.pdf'};
+function substantiate(c,id,note,user){
+ if(!note||!note.trim())return false;
+ c.state.subst[id]={note:note.trim(),file:SAMPLE_EVIDENCE[id]||'evidence.pdf',by:user};
+ logIt(c,user,'Substantiated '+AC(id).name+' with evidence '+c.state.subst[id].file);
+ return true;
+}
+function closeRecord(c,a){
+ const st=c.state,cfg=CFG(c);
+ const status=st.locked?'Signed and locked':(a.cycles.length&&a.cycles.every(x=>x.concluded)?'In review':'Open');
+ const ents=entriesOf(c).filter(e=>inFY(e.date));
+ return {status,snapshot:st.signed?st.signed.hash:null,config:cfg.version,signedBy:st.signed?st.signed.by:null,signedAt:st.signed?st.signed.at:null,
+  entries:ents.length,accounts:a.tbRows.length,specOk:ents.every(e=>e.ref&&e.date&&e.amount>0),spec:cfg.handoff,rolled:!!st.rolled};
+}
+function openingBalances(c){
+ const rows=ACCOUNTS.filter(a=>!isPL(a.id)).map(a=>({acc:a,b:bal(c,a.id)})).filter(r=>r.b!==0);
+ const pl=ACCOUNTS.filter(a=>isPL(a.id)).reduce((s,a)=>s+bal(c,a.id),0);
+ if(pl!==0)rows.push({acc:{id:'result',name:'Result for the year (to equity)'},b:pl});
+ return rows;
+}
+function rollForward(c,user){
+ if(!c.state.locked||c.source!=='native'||c.state.rolled)return false;
+ c.state.opening=openingBalances(c);c.state.rolled=true;
+ logIt(c,user,'Ran year-end roll-forward: opening balances for FY2027 created');
+ return true;
+}
+/* ENGINE-END */
+</script>
+
+<script id="ui">
+const USERS={Preparer:'Camille Laurent',Reviewer:'Jonas Weber'};
+let clients=initClients();
+const ui={tab:'portfolio',client:'a',role:'Preparer',exceptionsOnly:true,open:{},dataTable:'entries',msg:'',reason:'',cycle:'bank',sel:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const fmt=n=>n==null?'n/a':(n<0?'-':'')+Math.abs(n).toLocaleString('en-US');
+const cur=()=>clients.find(c=>c.id===ui.client);
+const CHIP={'Matched':'ok','Unbooked':'bad','Amount differs':'bad','Duplicate':'bad','Wrong period':'warn','Unsupported':'warn','Reconciled':'ok','Explained difference':'info','Unexplained difference':'bad','Not started':''};
+const chip=(t,k)=>'<span class="chip '+(k!==undefined?k:(CHIP[t]||''))+'">'+esc(t)+'</span>';
+const user=()=>USERS[ui.role];
+const lineTxt=(c,l)=>'Dr '+code(c,l.dr)+' '+fmt(l.amount)+'  /  Cr '+code(c,l.cr);
+
+function clientStatus(c){
+ if(!c.connected)return {t:'Not connected',k:''};
+ if(!mappingDone(c))return {t:'Connect books',k:'warn'};
+ if(c.state.locked)return {t:'Signed and locked',k:'ok'};
+ const a=analyze(c),open=a.cycles.reduce((s,x)=>s+x.open,0);
+ if(open>0)return {t:open+' open',k:'bad'};
+ if(!a.cycles.every(x=>x.concluded))return {t:'Ready to conclude',k:'info'};
+ return {t:'Ready to sign off',k:'ok'};
+}
+function cycleBar(c){
+ if(!c.connected||!mappingDone(c))return '<div class="bar"><i></i><i></i><i></i><i></i></div>';
+ const a=analyze(c);
+ return '<div class="bar" aria-hidden="true">'+a.cycles.map(x=>'<i class="'+(x.concluded?'ok':(x.open?'bad':'warn'))+'"></i>').join('')+'</div>';
+}
+
+function viewPortfolio(){
+ const st=clients.map(c=>({c,s:clientStatus(c)}));
+ const locked=st.filter(x=>x.s.t==='Signed and locked').length,ready=st.filter(x=>x.s.t==='Ready to sign off').length,blocked=st.filter(x=>x.s.k==='bad'||x.s.k==='warn').length;
+ return '<h1>Portfolio</h1><p class="lede">Every client in the FY2026 close, with what blocks it. Open a client to work its cycles. Two sample clients are live; the third shows a client whose books are not connected yet.</p>'+
+ '<div class="tiles"><div class="tile"><div class="v">'+clients.length+'</div><div class="l">Clients in close</div></div><div class="tile"><div class="v">'+blocked+'</div><div class="l">Blocked or open</div></div><div class="tile"><div class="v">'+ready+'</div><div class="l">Ready to sign off</div></div><div class="tile"><div class="v">'+locked+'</div><div class="l">Signed and locked</div></div></div>'+
+ '<div class="sec">'+st.map(({c,s})=>'<div class="row"><button class="rowhead" data-a="open-client" data-id="'+c.id+'"><span class="t">'+esc(c.name)+'</span><span class="m">'+esc(CFG(c).version)+' · '+esc(c.sourceLabel)+'</span><span class="r">'+cycleBar(c)+chip(s.t,s.k)+'</span></button></div>').join('')+'</div>'+
+ '<p class="sub">Cycle bars: green concluded, red open exceptions, amber ready to conclude. Sample data is invented and the account codes are illustrative.</p>';
+}
+
+function proposalBox(c,p){
+ const locked=c.state.locked,isNative=c.source==='native';
+ return '<div class="prop"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><b>'+esc(p.title)+'</b><span>'+chip('Suggested','info')+' '+chip(p.check,'')+'</span></div><div class="sub">'+esc(p.why)+'</div>'+p.lines.map(l=>'<div class="ln">'+esc(lineTxt(c,l))+'</div>').join('')+'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" data-a="apply" data-id="'+esc(p.id)+'" '+((locked||ui.role!=='Preparer')?'disabled':'')+'>'+(isNative?'Approve and post to platform ledger':'Approve and add to export package')+'</button><span class="sub">Impact on result: '+(p.impact>0?'+':'')+fmt(p.impact)+'</span></div></div>';
+}
+function reconTable(r){
+ return '<div class="box"><h3>Difference, itemised</h3><table><tr><th>Ledger</th><td class="n">'+fmt(r.ledger)+'</td></tr><tr><th>'+esc(r.extLabel)+'</th><td class="n">'+fmt(r.external)+'</td></tr><tr><th>Difference</th><td class="n">'+fmt(r.diff)+'</td></tr>'+r.items.map(i=>'<tr><td>'+esc(i.label)+'</td><td class="n">'+fmt(i.effect)+'</td></tr>').join('')+'<tr><th>Unexplained</th><td class="n">'+fmt(r.unexplained)+'</td></tr></table></div>';
+}
+function itemDetail(c,it,a){
+ const d=it.doc,k='item:'+it.key,note=c.state.notes[k]||'',locked=c.state.locked;
+ const hints={Unbooked:'No posting exists for this document. Approve the suggested entry, or ask the client to record it in the source system.',
+  'Amount differs':'A posting exists but the amount does not agree with the document.',
+  'Wrong period':'Cut-off: the posting falls in a different period than the service. It needs a year-end accrual.',
+  Duplicate:'The same document is posted more than once.',
+  Unsupported:'This posting has no supporting document. Request the document, or explain it.',
+  Matched:'Document and posting agree.'};
+ const prop=a.proposals.find(p=>p.id.endsWith(':'+it.key));
+ const docBox=d?'<div class="box"><h3>Document</h3><table><tr><th>Number</th><td>'+esc(d.no)+'</td></tr><tr><th>Party</th><td>'+esc(d.party)+'</td></tr><tr><th>Date</th><td>'+d.date+'</td></tr>'+(d.serviceDate?'<tr><th>Service</th><td>'+d.serviceDate+'</td></tr>':'')+'<tr><th>Amount</th><td class="n">'+fmt(d.amount)+'</td></tr><tr><th>File</th><td>'+esc(d.file)+'</td></tr></table></div>':'<div class="box"><h3>Document</h3><p class="sub" style="margin:0">None found.</p></div>';
+ const post=it.entries.length?'<table><tr><th>Date</th><th>Entry</th><th class="n">Amount</th></tr>'+it.entries.map(e=>'<tr><td>'+e.date+'</td><td>'+esc(code(c,e.dr))+' / '+esc(code(c,e.cr))+(e.adj?' '+chip(e.adj,'info'):'')+'</td><td class="n">'+fmt(e.amount)+'</td></tr>').join('')+'</table>':'<p class="sub" style="margin:0">No posting.</p>';
+ return '<div class="detail"><div><b>'+esc(it.key)+'</b> '+chip(it.status)+'</div><p class="sub" style="margin:0">'+esc(hints[it.status])+'</p>'+docBox+'<div class="box"><h3>Postings</h3>'+post+'</div>'+
+  (prop&&it.status!=='Matched'?proposalBox(c,prop):'')+
+  (it.status!=='Matched'?'<div class="note"><input type="text" id="n-'+esc(k)+'" value="'+esc(note)+'" placeholder="Explain this item (reason)" aria-label="Reason" '+(locked?'disabled':'')+'><button class="btn" data-a="note" data-k="'+esc(k)+'" '+(locked?'disabled':'')+'>Save explanation</button></div><div class="note">'+((it.status==='Unbooked'||it.status==='Unsupported')?'<button class="btn" data-a="request" data-k="'+esc(it.key)+'" '+(locked?'disabled':'')+'>Request from client</button>':'')+(c.state.requested[it.key]?chip('Requested','info'):'')+'</div>':'')+'</div>';
+}
+function accountDetail(c,x,a){
+ const locked=c.state.locked,k='recon:'+x.id,note=c.state.notes[k]||'';
+ let h='<div class="detail"><div><b>'+esc(x.label)+'</b> '+acctChip(c,x)+'</div>';
+ if(x.kind==='manual'){
+  const s=c.state.subst[x.id];
+  h+='<p class="sub" style="margin:0">Tier 1: no automated proof for this account in this release. The CPA attaches evidence and a note, which sets the status.</p><div class="box"><h3>Balance</h3><table><tr><th>Ledger</th><td class="n">'+fmt(x.ledger)+'</td></tr></table></div>';
+  if(s)h+='<div class="box"><h3>Evidence</h3><table><tr><th>File</th><td>'+esc(s.file)+' (sample)</td></tr><tr><th>Note</th><td>'+esc(s.note)+'</td></tr><tr><th>By</th><td>'+esc(s.by)+'</td></tr></table></div>';
+  else h+='<div class="note"><input type="text" id="n-subst-'+x.id+'" placeholder="Note: what proves this balance?" aria-label="Substantiation note" '+((locked||ui.role!=='Preparer')?'disabled':'')+'><button class="btn primary" data-a="subst" data-id="'+x.id+'" '+((locked||ui.role!=='Preparer')?'disabled':'')+'>Attach evidence and substantiate</button></div>';
+  if(x.preview)h+='<details><summary>Release 1.1 preview: automated check against the depreciation schedule</summary>'+reconTable(x.preview)+'</details>';
+ }else{
+  h+='<p class="sub" style="margin:0">Tier 1: balance against proof. '+(x.reason?esc(x.reason):'An account passes when the balance ties and no item exception is open.')+'</p>';
+  if(x.external!=null)h+=reconTable(x);
+  if(x.status!=='Reconciled')h+='<div class="note"><input type="text" id="n-'+esc(k)+'" value="'+esc(note)+'" placeholder="Accept with a reason (for example, timing)" aria-label="Reason" '+(locked?'disabled':'')+'><button class="btn" data-a="note" data-k="'+esc(k)+'" '+(locked?'disabled':'')+'>Save explanation</button></div>';
+  h+='<p class="sub" style="margin:0">Tier 2: '+(x.exceptions.length?x.exceptions.length+' item exception'+(x.exceptions.length===1?'':'s')+' listed under this account. Select one to see its evidence.':'no item exceptions.')+'</p>';
+ }
+ return h+'</div>';
+}
+function acctChip(c,x){
+ const note=c.state.notes['recon:'+x.id];
+ if(x.kind==='manual')return chip(x.status,x.status==='Substantiated'?'ok':'');
+ if(x.status==='Reconciled'&&x.openItems>0)return chip('Balance ties, '+x.openItems+' item'+(x.openItems===1?'':'s')+' open','warn');
+ if(note&&x.status!=='Reconciled')return chip('Accepted','info');
+ return chip(x.status);
+}
+function inspector(c,a){
+ const sel=ui.sel;let body;
+ if(!sel)body='<h3 class="insp-h">Evidence and suggestions</h3><p class="sub">Select an account or an item. Its document, postings and suggested fix appear here, so the CPA never leaves the screen.</p>';
+ else if(sel.startsWith('item:')){const it=a.items.find(i=>i.key===sel.slice(5));body=it?itemDetail(c,it,a):'<p class="sub">Item not found.</p>'}
+ else{const x=a.accounts.find(r=>r.id===sel.slice(5));body=x?accountDetail(c,x,a):'<p class="sub">Account not found.</p>'}
+ return '<aside class="insp" aria-label="Evidence and suggestions">'+body+(ui.msg?'<p class="msg">'+esc(ui.msg)+'</p>':'')+'</aside>';
+}
+function rail(c,a){
+ const locked=c.state.locked;
+ const items=a.cycles.map(x=>({k:x.id,l:x.label,c:x.concluded?chip('Concluded','ok'):x.open?chip(x.open+' open','bad'):chip('Ready','info')}));
+ items.push({k:'reason',l:'Reasonableness',c:chip('Preview 1.1','')});
+ items.push({k:'adjust',l:'Adjustments',c:chip(a.proposals.length+' suggested',a.proposals.length?'warn':'ok')});
+ items.push({k:'signoff',l:'Sign-off and lock',c:locked?chip('Locked','ok'):(a.canSign?chip('Ready','info'):chip('Not ready','warn'))});
+ return '<nav class="rail" aria-label="Close steps">'+items.map(i=>'<button data-a="cycle" data-k="'+i.k+'" '+(ui.cycle===i.k?'aria-current="true"':'')+'><span>'+esc(i.l)+'</span>'+i.c+'</button>').join('')+'</nav>';
+}
+function viewCycle(c,a){
+ const cy=a.cycles.find(x=>x.id===ui.cycle),locked=c.state.locked;
+ const rows=a.accounts.filter(x=>x.cycle===cy.id);
+ const hidden=rows.filter(x=>ui.exceptionsOnly&&(x.status==='Reconciled'||x.status==='Substantiated')&&x.exceptions.length===0);
+ const shown=rows.filter(x=>!hidden.includes(x));
+ let h='<section class="sec"><div class="sec-h"><h2>'+esc(cy.label)+': reconcile and substantiate</h2><span class="sub">Balance first, items on drill-down · '+cy.open+' open</span></div>';
+ h+='<div class="pill-btns"><button data-a="toggle-ex" aria-pressed="'+ui.exceptionsOnly+'">Exceptions first</button><button data-a="toggle-ex" aria-pressed="'+!ui.exceptionsOnly+'">All accounts and items</button></div>';
+ if(c.source!=='native'&&!docsVisible(c).length&&(cy.id==='sales'||cy.id==='purchases'))h+='<div class="banner"><span>No documents for this client. Third-party books arrive without the files behind each entry, so document checks cannot run.</span><button class="btn primary" data-a="load-docs">Load sample uploads</button></div>';
+ h+=shown.map(x=>{
+  const k='acct:'+x.id,sel=ui.sel===k;
+  const m=x.kind==='manual'?'No automated proof here. Evidence and a note are needed.':'Ledger '+fmt(x.ledger)+' · '+esc(x.extLabel)+' '+fmt(x.external);
+  const its=x.itemCycle?(ui.exceptionsOnly?x.exceptions:a.items.filter(i=>i.cycle===x.itemCycle)):[];
+  return '<div class="row"><button class="rowhead'+(sel?' sel':'')+'" data-a="select" data-k="'+k+'"><span class="t">'+esc(x.label)+'</span><span class="m">'+m+'</span><span class="r"><span class="num">'+(x.diff==null?'':'Diff '+fmt(x.diff))+'</span>'+acctChip(c,x)+'</span></button>'+
+   its.map(it=>{const ik='item:'+it.key,d=it.doc,note=c.state.notes[ik];
+    return '<button class="rowhead sub-row'+(ui.sel===ik?' sel':'')+'" data-a="select" data-k="'+esc(ik)+'"><span class="t">'+esc(it.key)+(d?' · '+esc(d.party):' · no document')+'</span><span class="m">'+(d?d.date:'Posting only')+'</span><span class="r"><span class="num">'+fmt(d?d.amount:it.posted)+'</span>'+(note&&it.status!=='Matched'?chip('Explained','info'):'')+chip(it.status)+'</span></button>'}).join('')+'</div>';
+ }).join('');
+ if(!shown.length)h+='<p class="sub">Nothing needs attention here.</p>';
+ if(hidden.length)h+='<p class="sub">'+hidden.length+' account'+(hidden.length===1?'':'s')+' hidden: reconciled with no exceptions ('+hidden.map(x=>esc(x.label)).join(', ')+'). Switch to All to see '+(hidden.length===1?'it':'them')+'.</p>';
+ h+='<div style="margin-top:10px"><button class="btn" data-a="conclude" data-c="'+cy.id+'" '+((!cy.ready||cy.concluded||locked||ui.role!=='Preparer')?'disabled':'')+'>'+(cy.concluded?'Cycle concluded':'Conclude cycle')+'</button> <span class="sub">The preparer concludes a cycle once every account has a status.</span></div></section>';
+ return h;
+}
+function viewReason(c,a){
+ const locked=c.state.locked;
+ return '<section class="sec"><div class="sec-h"><h2>Reasonableness</h2><span class="sub">Release 1.1 preview. Findings here do not block sign-off.</span></div><p class="sub">This year against last year, threshold plus or minus '+Math.round(CFG(c).varThreshold*100)+'% (configurable per country).</p><table><tr><th>Account</th><th class="n">FY2026</th><th class="n">FY2025</th><th class="n">Change</th></tr>'+a.varRows.map(r=>'<tr><td>'+esc(r.label)+'</td><td class="n">'+fmt(r.cur)+'</td><td class="n">'+fmt(r.prior)+'</td><td class="n">'+(r.pct>0?'+':'')+Math.round(r.pct*100)+'% '+(r.flagged?'⚑':'')+'</td></tr>').join('')+'</table>'+
+ (a.flags.length?a.flags.map(f=>{const k='flag:'+f.key,note=c.state.notes[k]||'';return '<div class="row" style="padding:8px 0"><div style="font-weight:500">'+esc(f.label)+' '+(note?chip('Explained','info'):chip(f.kind,'warn'))+'</div><div class="note" style="margin-top:6px"><input type="text" id="n-'+esc(k)+'" value="'+esc(note)+'" placeholder="Explain, or approve the suggested accrual under Adjustments" aria-label="Reason" '+(locked?'disabled':'')+'><button class="btn" data-a="note" data-k="'+esc(k)+'" '+(locked?'disabled':'')+'>Save explanation</button></div></div>'}).join(''):'<p class="sub">No flags.</p>')+'</section>';
+}
+function viewAdjust(c,a){
+ const st=c.state;
+ let h='<section class="sec"><div class="sec-h"><h2>Adjustments</h2><span class="sub">Net result '+fmt(a.result)+'</span></div><p class="sub">Suggestions come from rules in this prototype. In the product, AI proposes and the CPA decides. Approved entries are tagged as year-end adjustments.</p>';
+ h+=a.proposals.length?a.proposals.map(p=>proposalBox(c,p)).join(''):'<p class="sub">No suggested adjustments.</p>';
+ if(st.adjustments.length)h+='<details style="margin-top:10px" open><summary>'+st.adjustments.length+' approved year-end adjustment'+(st.adjustments.length===1?'':'s')+'</summary><table style="margin-top:6px"><tr><th>Ref</th><th>Title</th><th>Where</th></tr>'+st.adjustments.map(x=>'<tr><td>'+x.id+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.mode)+'</td></tr>').join('')+'</table></details>';
+ return h+'</section>';
+}
+function viewSignoff(c,a){
+ const st=c.state,locked=st.locked,isNative=c.source==='native',cfg=CFG(c),rec=closeRecord(c,a),sr=signRole(c);
+ let h='<section class="sec"><div class="sec-h"><h2>Sign-off and lock</h2><span class="sub">Acting as '+ui.role+': '+esc(user())+' · rule from '+esc(cfg.version)+'</span></div><ul class="gate">'+a.gate.map(g=>'<li><span class="dot '+(g.ok?'ok':'bad')+'"></span>'+esc(g.label)+'</li>').join('')+'</ul>';
+ h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+(locked?'<button class="btn" data-a="reopen" '+(ui.role!==sr?'disabled':'')+'>Reopen period</button><input type="text" id="reason" value="'+esc(ui.reason)+'" placeholder="Reason for reopening (required)" style="max-width:320px" aria-label="Reason for reopening">':'<button class="btn primary" data-a="sign" '+((!a.canSign||ui.role!==sr)?'disabled':'')+'>Sign off and lock</button>')+'</div>';
+ if(!locked&&a.canSign&&ui.role!==sr)h+='<p class="sub">Ready. Switch to '+sr+' (top right) to sign: the preparer cannot sign their own work.</p>';
+ if(ui.msg)h+='<p class="msg">'+esc(ui.msg)+'</p>';
+ h+='<details style="margin-top:10px" open><summary>Trial balance before and after year-end adjustments · '+(a.sumDr===a.sumCr?'balanced':'does not balance')+'</summary><table style="margin-top:6px"><tr><th>Account</th><th class="n">Before</th><th class="n">Adjustments</th><th class="n">After</th></tr>'+a.tbRows.map(r=>'<tr><td>'+esc(code(c,r.acc.id))+'</td><td class="n">'+fmt(r.before)+'</td><td class="n">'+(r.adj?fmt(r.adj):'')+'</td><td class="n">'+fmt(r.after)+'</td></tr>').join('')+'<tr><th>Total</th><th class="n">'+fmt(a.tbRows.reduce((s,r)=>s+r.before,0))+'</th><th class="n">'+fmt(a.tbRows.reduce((s,r)=>s+r.adj,0))+'</th><th class="n">'+fmt(a.tbRows.reduce((s,r)=>s+r.after,0))+'</th></tr></table><p class="sub">Debits positive, credits negative.</p></details></section>';
+ h+='<section class="sec"><div class="sec-h"><h2>Close record and hand-off</h2><span class="sub">What the tax team reads</span></div><div class="cols"><div class="box"><h3>Close record</h3><table><tr><th>Status</th><td>'+chip(rec.status,rec.status==='Signed and locked'?'ok':(rec.status==='In review'?'info':''))+'</td></tr><tr><th>Snapshot version</th><td class="num">'+esc(rec.snapshot||'not locked yet')+'</td></tr><tr><th>Configuration used</th><td>'+esc(rec.config)+'</td></tr><tr><th>Signed by</th><td>'+esc(rec.signedBy||'')+'</td></tr><tr><th>Signed at</th><td>'+esc(rec.signedAt||'')+'</td></tr><tr><th>Locked content</th><td>'+rec.entries+' entries, '+rec.accounts+' accounts</td></tr></table></div>'+
+  '<div class="box"><h3>Hand-off to the tax team</h3><p style="margin:0 0 6px">The tax team reads locked periods only. Delivery is a data pipeline or a file export, depending on the contract.</p><p class="sub" style="margin:0 0 6px">Required content: '+esc(rec.spec)+'.</p>'+chip(rec.specOk?'Required fields present (sample check)':'Required fields missing',rec.specOk?'ok':'bad')+'</div></div></section>';
+ h+='<section class="sec"><div class="sec-h"><h2>Adjustments out and year-end roll-forward</h2></div>';
+ if(isNative){
+  h+='<p class="sub">All year-end adjustments are posted to the platform ledger and the period is locked there.</p>';
+  if(st.rolled&&st.opening)h+='<div class="box"><h3>Opening balances 1 Jan 2027</h3><table><tr><th>Account</th><th class="n">Balance</th></tr>'+st.opening.map(r=>'<tr><td>'+esc(r.acc.id==='result'?r.acc.name:code(c,r.acc.id))+'</td><td class="n">'+fmt(r.b)+'</td></tr>').join('')+'</table></div>';
+  else h+='<button class="btn" data-a="rollforward" '+(locked?'':'disabled')+'>Run year-end roll-forward</button> <span class="sub">'+(locked?'Creates opening balances and carries the result to equity.':'Available after the lock.')+'</span>';
+ }else{
+  h+='<p class="sub">The period is locked in the platform only. Adjustments leave as an export package, or can be pulled through the platform API. The roll-forward happens in the source system.</p><div class="mono-box">'+esc(st.adjEntries.map(e=>e.date+';'+code(c,e.dr)+';'+code(c,e.cr)+';'+e.amount+';'+e.ref).join('\n')||'No adjustments yet.')+'</div><p class="sub">API (illustrative): GET /v1/close/'+esc(c.id)+'/FY2026/adjustments</p>';
+ }
+ return h+'</section>';
+}
+function viewCockpit(){
+ const c=cur();
+ if(!c.connected)return '<h1>'+esc(c.name)+'</h1><div class="banner"><span>Books not connected. Connect a source on the Import tab. This client has no sample data.</span></div>';
+ const a=analyze(c),st=c.state,locked=st.locked;
+ if(!a.mapped)return '<h1>'+esc(c.name)+'</h1><div class="banner"><span>Account mapping is not finished, so nothing can be reviewed yet. Finish it on the Import tab.</span><button class="btn primary" data-a="tab" data-t="import">Go to Import</button></div>';
+ const isNative=c.source==='native',cfg=CFG(c);
+ const valid=a.cycles.map(x=>x.id).concat(['reason','adjust','signoff']);
+ if(!valid.includes(ui.cycle))ui.cycle=valid[0];
+ const isCycle=a.cycles.some(x=>x.id===ui.cycle);
+ let h='<h1>'+esc(c.name)+'</h1><p class="lede">'+chip(cfg.version,'info')+' '+chip(isNative?'Native books':'Third-party books',isNative?'ok':'warn')+' <span class="sub">FY2026 · '+esc(c.sourceLabel)+(isNative?'':' · adjustments are exported, not posted')+'</span></p>';
+ if(locked)h+='<div class="banner ok"><span>Period locked. Signed by '+esc(st.signed.by)+' at '+st.signed.at+', snapshot '+st.signed.hash+'.</span></div>';
+ const center=ui.cycle==='reason'?viewReason(c,a):ui.cycle==='adjust'?viewAdjust(c,a):ui.cycle==='signoff'?viewSignoff(c,a):viewCycle(c,a);
+ h+='<div class="shell'+(isCycle?'':' two')+'">'+rail(c,a)+'<div class="center">'+center+'</div>'+(isCycle?inspector(c,a):'')+'</div>';
+ h+='<section class="sec"><details><summary>Evidence and audit log · '+st.log.length+' event'+(st.log.length===1?'':'s')+'</summary><table style="margin-top:6px">'+(st.log.map(l=>'<tr><td class="num">'+l.t+'</td><td>'+esc(l.user)+'</td><td>'+esc(l.text)+'</td></tr>').join('')||'<tr><td>No events yet.</td></tr>')+'</table></details></section>';
+ return h;
+}
+
+function viewImport(){
+ const c=cur();
+ let h='<h1>Connect books</h1><p class="lede">Ingestion brings a client\'s books into one canonical model. Pick a client to see how it connects and which integrity checks run.</p><div class="pill-btns">'+clients.map(x=>'<button data-a="pick" data-id="'+x.id+'" aria-pressed="'+(x.id===c.id)+'">'+esc(x.name)+'</button>').join('')+'</div>';
+ if(!c.connected)return h+'<div class="banner"><span>Not connected. In the product, the CPA would pick their accounting system here and start an import. This sample client has no data.</span></div>';
+ const a=analyze(c);
+ if(c.source==='native')h+='<div class="banner ok"><span>Platform ledger: connected natively. No import and no mapping needed; entries, bank lines and documents already share one structure.</span></div>';
+ else{
+  const hi=c.sourceAccounts.filter(s=>!c.state.mapped[s.code]&&s.conf>=0.9).length;
+  h+='<section class="sec"><div class="sec-h"><h2>Account mapping</h2><span class="sub">Suggested by AI, confirmed by the CPA</span></div><div style="margin-bottom:8px"><button class="btn primary" data-a="accept-hi" '+(hi?'':'disabled')+'>Accept all above 90% ('+hi+')</button></div>'+
+  c.sourceAccounts.map(s=>'<div class="row"><div class="rowhead" style="cursor:default"><span class="t">'+esc(s.code)+' · '+esc(s.name)+'</span><span class="m">Suggested: '+esc(AC(s.map).name)+' · confidence <span class="num">'+Math.round(s.conf*100)+'%</span></span><span class="r">'+(c.state.mapped[s.code]?chip('Accepted','ok'):'<button class="btn" data-a="accept" data-code="'+s.code+'">Accept</button>')+(s.conf<0.9&&!c.state.mapped[s.code]?chip('Low confidence','warn'):'')+'</span></div></div>').join('')+'</section>';
+ }
+ const nPost=entriesOf(c).filter(e=>e.date>FY.end).length;
+ const checks=[
+  {l:'Every entry balances (debit equals credit)',ok:true},
+  {l:'Trial balance debits equal credits ('+fmt(a.sumDr)+' / '+fmt(a.sumCr)+')',ok:a.sumDr===a.sumCr},
+  {l:'All source accounts mapped to the canonical chart',ok:a.mapped},
+  {l:'Entry numbers are unique',ok:new Set(c.entries.map(e=>e.id)).size===c.entries.length}
+ ];
+ h+='<section class="sec"><div class="sec-h"><h2>Import integrity</h2><span class="sub">Checks that the copy is faithful. Whether the books are complete is checked later, in the cockpit.</span></div><ul class="gate">'+checks.map(x=>'<li><span class="dot '+(x.ok?'ok':'bad')+'"></span>'+esc(x.l)+'</li>').join('')+'</ul>'+(nPost?'<p class="sub">'+nPost+' entr'+(nPost===1?'y':'ies')+' dated after year-end were imported too and are used to look for unrecorded items.</p>':'')+'</section>';
+ return h;
+}
+
+const TABLES={
+ accounts:{label:'Account',cols:['id','name','type','local code'],rows:c=>ACCOUNTS.map(a=>[a.id,a.name,a.type,a[CFG(c).codeKey]])},
+ entries:{label:'Entry',cols:['id','date','debit','credit','amount','ref','role','flag'],rows:c=>entriesOf(c).map(e=>[e.id,e.date,e.dr,e.cr,e.amount,e.ref,e.role,e.adj?e.adj:(e.date>FY.end?'after year-end':'')])},
+ documents:{label:'Document',cols:['no','kind','party','date','service date','amount','paid','category'],rows:c=>c.docs.map(d=>[d.no,d.kind,d.party,d.date,d.serviceDate||'',d.amount,d.paid,d.category||''])},
+ bank:{label:'BankLine',cols:['id','date','amount','description'],rows:c=>c.bankLines.map(l=>[l.id,l.date,l.amount,l.desc])},
+ config:{label:'Country configuration',cols:['version','status','chart','capitalisation threshold','variance threshold','sign-off','tax hand-off spec'],rows:c=>Object.values(CONFIGS).map(f=>[f.version,f.status,f.chart,f.capThreshold,Math.round(f.varThreshold*100)+'%',f.signoff.roles.join(' + ')+(f.signoff.fourEyes?' (four-eyes)':''),f.handoff])},
+ external:{label:'ExternalBalance',cols:['account','kind','amount'],rows:c=>{const a=analyze(c);return a.recon.filter(r=>r.external!=null).map(r=>[r.id,r.extLabel,r.external])}}
+};
+const SCHEMA=[
+ ['Entity','id, name, country, source, fiscal year'],['Account (canonical)','id, name, type, cycle'],
+ ['LocalAccount and mapping','chart, code, name, canonical account, source, confidence'],
+ ['Entry','id, date, debit, credit, amount, ref, role, bank line id, year-end flag'],['Document','no, kind, party, date, service date, amount, paid, category, file'],
+ ['BankLine','id, date, amount, description'],['ExternalBalance','account, kind, amount'],
+ ['CountryConfiguration','country, fiscal year, version, status, chart, rules, thresholds, sign-off, tax hand-off spec'],
+ ['Adjustment','id, title, lines, mode, by, year-end flag'],['Substantiation','account, note, evidence file, by'],
+ ['CloseRecord','status, snapshot, configuration version, signed by, signed at'],['AuditLog','time, user, event']];
+function viewData(){
+ const c=cur();
+ let h='<h1>Data model</h1><p class="lede">The canonical close model the engine reads, filled with the sample data for the selected client. Same tables whether the books came from the platform or another system.</p>'+
+ '<div class="pill-btns">'+clients.filter(x=>x.connected).map(x=>'<button data-a="pick" data-id="'+x.id+'" aria-pressed="'+(x.id===c.id)+'">'+esc(x.name)+'</button>').join('')+'</div>'+
+ '<section class="sec"><div class="sec-h"><h2>Schema</h2><span class="sub">Entries have a role: opening, doc (the posting a document explains), pay, rent or adjustment</span></div><div class="cols">'+SCHEMA.map(s=>'<div class="box"><h3>'+s[0]+'</h3><div style="font-size:13px">'+esc(s[1])+'</div></div>').join('')+'</div></section>';
+ const t=TABLES[ui.dataTable],rows=t.rows(c);
+ h+='<section class="sec"><div class="sec-h"><h2>Sample data: '+esc(c.name)+'</h2><span class="sub">'+rows.length+' rows · '+esc(c.sourceLabel)+'</span></div><div class="pill-btns">'+Object.keys(TABLES).map(k=>'<button data-a="table" data-t="'+k+'" aria-pressed="'+(k===ui.dataTable)+'">'+TABLES[k].label+'</button>').join('')+'</div>'+
+ (c.source!=='native'&&ui.dataTable==='documents'&&!c.state.docsLoaded?'<p class="sub">These documents are not in the system yet. Load them from the cockpit to enable document checks.</p>':'')+
+ '<div class="scroll"><table><tr>'+t.cols.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(v=>'<td'+(typeof v==='number'?' class="n"':'')+'>'+esc(typeof v==='number'?fmt(v):v)+'</td>').join('')+'</tr>').join('')+'</table></div></section>';
+ return h;
+}
+
+function render(){
+ $('#tabs').innerHTML=[['portfolio','Portfolio'],['cockpit','Cockpit'],['import','Import'],['data','Data model']].map(([k,l])=>'<button class="tab" data-a="tab" data-t="'+k+'" '+(ui.tab===k?'aria-current="true"':'')+'>'+l+'</button>').join('');
+ $('#roles').innerHTML='<span>Acting as</span><div class="seg">'+['Preparer','Reviewer'].map(r=>'<button data-a="role" data-r="'+r+'" aria-pressed="'+(ui.role===r)+'">'+r+'</button>').join('')+'</div><button class="btn" data-a="reset">Reset demo</button>';
+ const v={portfolio:viewPortfolio,cockpit:viewCockpit,import:viewImport,data:viewData}[ui.tab];
+ const y=window.scrollY;
+ $('#app').className='wrap'+(ui.tab==='cockpit'?' wide':'');
+ $('#app').innerHTML=v();
+ window.scrollTo(0,y);
+}
+function noteFrom(k){const el=document.getElementById('n-'+k);return el?el.value.trim():''}
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('[data-a]');if(!t||t.disabled)return;
+ const a=t.dataset.a,c=cur();ui.msg='';
+ if(a==='tab')ui.tab=t.dataset.t;
+ else if(a==='open-client'){ui.client=t.dataset.id;ui.tab='cockpit';ui.sel=null;const cl=clients.find(x=>x.id===ui.client);ui.cycle='bank';if(cl&&cl.connected&&mappingDone(cl)){const an=analyze(cl),f=an.cycles.find(x=>x.open>0)||an.cycles[0];if(f)ui.cycle=f.id}}
+ else if(a==='pick'){ui.client=t.dataset.id;ui.sel=null}
+ else if(a==='cycle'){ui.cycle=t.dataset.k;ui.sel=null}
+ else if(a==='select')ui.sel=t.dataset.k;
+ else if(a==='role')ui.role=t.dataset.r;
+ else if(a==='reset'){clients=initClients();ui.open={};ui.role='Preparer';ui.reason='';ui.sel=null;ui.cycle='bank';}
+ else if(a==='toggle')ui.open[t.dataset.k]=!ui.open[t.dataset.k];
+ else if(a==='subst'){const id=t.dataset.id,v=(document.getElementById('n-subst-'+id)||{}).value||'';if(!substantiate(c,id,v,user()))ui.msg='Enter a note first.'}
+ else if(a==='rollforward')rollForward(c,user());
+ else if(a==='toggle-ex')ui.exceptionsOnly=!ui.exceptionsOnly;
+ else if(a==='table')ui.dataTable=t.dataset.t;
+ else if(a==='load-docs'){c.state.docsLoaded=true;logIt(c,user(),'Loaded uploaded documents (sample)')}
+ else if(a==='accept'){c.state.mapped[t.dataset.code]=true;logIt(c,user(),'Accepted mapping '+t.dataset.code)}
+ else if(a==='accept-hi'){c.sourceAccounts.filter(s=>s.conf>=0.9).forEach(s=>c.state.mapped[s.code]=true);logIt(c,user(),'Accepted mappings above 90%')}
+ else if(a==='note'){const k=t.dataset.k,v=noteFrom(k);if(v){c.state.notes[k]=v;logIt(c,user(),'Explained '+k+': '+v)}else{delete c.state.notes[k];ui.msg='Enter a reason first.'}}
+ else if(a==='request'){c.state.requested[t.dataset.k]=true;logIt(c,user(),'Requested document for '+t.dataset.k+' (prototype: nothing is sent)')}
+ else if(a==='apply'){const an=analyze(c),p=an.proposals.find(p=>p.id===t.dataset.id);if(p)applyProposal(c,p,user())}
+ else if(a==='conclude'){c.state.concluded[t.dataset.c]=true;logIt(c,user(),'Concluded cycle '+CYCLE_LABEL[t.dataset.c])}
+ else if(a==='sign'){const an=analyze(c);if(an.canSign&&ui.role===signRole(c)){c.state.signed={by:user(),at:new Date().toTimeString().slice(0,8),hash:hashOf(c,an)};c.state.locked=true;logIt(c,user(),'Signed off and locked, snapshot '+c.state.signed.hash)}}
+ else if(a==='reopen'){const r=(document.getElementById('reason')||{}).value||'';ui.reason=r;if(!r.trim()){ui.msg='A reason is required to reopen the period.';}else{c.state.locked=false;c.state.signed=null;if(c.state.rolled){c.state.rolled=false;c.state.opening=null;logIt(c,user(),'Roll-forward reversed because the period was reopened')}logIt(c,user(),'Reopened period: '+r.trim());ui.reason='';}}
+ render();
+});
+document.addEventListener('input',ev=>{if(ev.target.id==='reason')ui.reason=ev.target.value});
+render();
+</script>
+</body>
+</html>
